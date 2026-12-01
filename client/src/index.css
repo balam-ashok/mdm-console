@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { font-family: theme('fontFamily.sans'); -webkit-font-smoothing: antialiased; }
+}
+
+@layer components {
+  .icon { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; line-height: 1;
+    display: inline-block; white-space: nowrap; overflow: hidden; width: 1em; height: 1em; direction: ltr; font-size: 18px; vertical-align: middle;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20; }
+  .card { @apply bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg; }
+  .btn { @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+  .btn-primary { @apply btn bg-brand-700 text-white hover:bg-brand-800; }
+  .btn-secondary { @apply btn border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800; }
+  .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+  .btn-success { @apply btn bg-emerald-600 text-white hover:bg-emerald-700; }
+  .input { @apply w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-sm
+    focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500; }
+  .label { @apply block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1; }
+  .chip { @apply inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide; }
+  .tab { @apply px-3 py-2 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200; }
+  .tab-active { @apply border-brand-600 text-brand-700 dark:text-brand-300; }
+  .code { @apply font-mono text-xs; }
+  .th { @apply px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50; }
+  .td { @apply px-3 py-2 text-sm border-t border-slate-100 dark:border-slate-800; }
+}
