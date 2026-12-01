@@ -3,7 +3,12 @@ import { api } from '../lib/api.js';
 import { EP } from '../lib/endpoints.js';
 import { fmtDate } from '../lib/mdm.js';
 import { download, toCsv } from '../lib/json.js';
-import { Icon, PageHeader, Spinner, ErrorBox, Empty, JsonView, Tabs } from '../components/ui.jsx';
+import { Icon, Spinner, ErrorBox, Empty, JsonView } from '../components/ui.jsx';
+import ModulePage, { StatCard } from '../components/ModulePage.jsx';
+import DataView, { extractRows } from '../components/DataView.jsx';
+import { MEP } from '../lib/endpoints.js';
+import { useSession } from '../lib/session.jsx';
+import { useSearchParams } from 'react-router-dom';
 
 const STATE_TONE = {
   COMPLETED: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300',
@@ -30,17 +35,6 @@ function duration(a, b) {
   if (isNaN(ms) || ms < 0) return '—';
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
-}
-
-export default function Jobs() {
-  const [tab, setTab] = useState('instances');
-  return (
-    <div>
-      <PageHeader icon="schedule" title="Jobs" subtitle="MDM job instances and schedules for this org." />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'instances', label: 'Job Instances', icon: 'play_circle' }, { id: 'schedules', label: 'Job Schedules', icon: 'event_repeat' }]} />
-      <div className="mt-4">{tab === 'instances' ? <Instances /> : <Schedules />}</div>
-    </div>
-  );
 }
 
 function Instances() {
@@ -170,5 +164,134 @@ function Schedules() {
         </table>
       )}
     </div>
+  );
+}
+
+const TABS = [
+  { id: 'instances', label: 'MDM Job Instances', icon: 'play_circle' },
+  { id: 'schedules', label: 'MDM Job Schedules', icon: 'schedule' },
+  { id: 'cdi', label: 'CDI Monitor', icon: 'monitoring' },
+  { id: 'rejections', label: 'Rejections', icon: 'report_problem' },
+  { id: 'egress', label: 'Egress Insights', icon: 'insights' },
+  { id: 'definitions', label: 'Job Definitions', icon: 'description' },
+  { id: 'audit', label: 'Audit Log', icon: 'manage_history' },
+];
+
+export default function Jobs() {
+  return (
+    <ModulePage icon="schedule" title="Jobs" subtitle="MDM jobs, CDI runs and audit" tabs={TABS}>
+      {(tab) => (tab === 'instances' ? <Instances /> : tab === 'schedules' ? <Schedules /> : tab === 'cdi' ? <CdiMonitor />
+        : tab === 'rejections' ? <Rejections /> : tab === 'egress' ? <Egress /> : tab === 'definitions'
+          ? <DataView title="MDM job definitions" path={MEP.jobDefinitions} exportName="job-definitions" />
+          : <Audit />)}
+    </ModulePage>
+  );
+}
+
+const isoZ = (d) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+const localInput = (d) => { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+
+function CdiMonitor() {
+  const { conn } = useSession();
+  const [params] = useSearchParams();
+  const [from, setFrom] = useState(localInput(new Date(Date.now() - 24 * 3600000)));
+  const [to, setTo] = useState(localInput(new Date()));
+  const [applied, setApplied] = useState({ from, to });
+  const [status, setStatus] = useState(params.get('status') || 'ALL');
+  const [res, setRes] = useState(null);
+  const [running, setRunning] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!conn.orgId) return;
+    setBusy(true);
+    Promise.all([
+      api(MEP.cdiJobLog(conn.orgId, isoZ(new Date(applied.from)), isoZ(new Date(applied.to)), 500)),
+      api(MEP.cdiRunning(conn.orgId)),
+    ]).then(([a, b]) => { setRes(a); setRunning(b); setBusy(false); });
+  }, [conn.orgId, applied]);
+
+  const all = res?.ok ? extractRows(res.data) : [];
+  const run = running?.ok ? extractRows(running.data) : [];
+  const bucket = (r) => { const s = String(r.status || '').toUpperCase(); return /FAIL|STOPPED/.test(s) ? 'FAILED' : /WARN/.test(s) ? 'WARNING' : 'SUCCESS'; };
+  const counts = all.reduce((a, r) => { const b = bucket(r); a[b] = (a[b] || 0) + 1; return a; }, {});
+  const rows = status === 'RUNNING' ? run : status === 'ALL' ? all : all.filter((r) => bucket(r) === status);
+
+  if (!conn.orgId) return <ErrorBox>This session has no org ID, so CDI insights can't be queried.</ErrorBox>;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <StatCard label="All" value={all.length} icon="apps" onClick={() => setStatus('ALL')} active={status === 'ALL'} />
+        <StatCard label="Success" value={counts.SUCCESS || 0} tone="green" icon="check_circle" onClick={() => setStatus('SUCCESS')} active={status === 'SUCCESS'} />
+        <StatCard label="Failed" value={counts.FAILED || 0} tone="red" icon="error" onClick={() => setStatus('FAILED')} active={status === 'FAILED'} />
+        <StatCard label="Warning" value={counts.WARNING || 0} tone="amber" icon="warning" onClick={() => setStatus('WARNING')} active={status === 'WARNING'} />
+        <StatCard label="Running now" value={run.length} tone="blue" icon="sync" onClick={() => setStatus('RUNNING')} active={status === 'RUNNING'} />
+      </div>
+      <DataView title={status === 'RUNNING' ? 'Running CDI jobs' : 'CDI job runs'} rowsOverride={rows} exportName="cdi-runs"
+        toolbar={<div className="flex items-end gap-2">
+          <input type="datetime-local" className="input !w-52" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <span className="pb-2 text-slate-400">→</span>
+          <input type="datetime-local" className="input !w-52" value={to} onChange={(e) => setTo(e.target.value)} />
+          <button className="btn-secondary" onClick={() => setApplied({ from, to })} disabled={busy}>{busy ? <Spinner /> : <Icon name="refresh" />}Apply</button>
+        </div>}
+        columns={[
+          { key: 'assetName', label: 'Asset' }, { key: 'assetType', label: 'Type' }, { key: 'status', label: 'Status' },
+          { key: 'startTime', label: 'Started' }, { key: 'endTime', label: 'Ended' },
+          { key: 'successTargetRows', label: 'Rows OK' }, { key: 'failedTargetRows', label: 'Rows failed' },
+          { key: 'location', label: 'Project / folder' }, { key: 'errorMessage', label: 'Error' },
+        ]} />
+      {res && !res.ok && <ErrorBox>{res.error}</ErrorBox>}
+    </div>
+  );
+}
+
+function Rejections() {
+  const [id, setId] = useState('');
+  const [applied, setApplied] = useState('');
+  return (
+    <div className="space-y-3">
+      <form className="card flex flex-wrap items-end gap-2 p-3" onSubmit={(e) => { e.preventDefault(); setApplied(id.trim()); }}>
+        <div><label className="label">MDM job instance ID</label><input className="input !w-80 font-mono" value={id} onChange={(e) => setId(e.target.value)} placeholder="from MDM Job Instances" /></div>
+        <button className="btn-primary"><Icon name="report_problem" />Load rejections</button>
+        <p className="text-xs text-slate-500">Shows the blocking-error summary for the job's LOAD step (ingress rejections).</p>
+      </form>
+      {applied ? <DataView title={`Rejections · ${applied}`} path={MEP.rejectionSummary(applied)} exportName={`rejections-${applied}`} />
+        : <div className="card"><Empty icon="report_problem" title="Enter a job instance ID" /></div>}
+    </div>
+  );
+}
+
+function Egress() {
+  const [hours, setHours] = useState(24);
+  const [jobs, setJobs] = useState('');
+  const [body, setBody] = useState(null);
+  return (
+    <div className="space-y-3">
+      <form className="card flex flex-wrap items-end gap-2 p-3" onSubmit={(e) => { e.preventDefault(); setBody({ timeframe: { from: Date.now() - hours * 3600000 }, jobId: jobs.split(/[\s,]+/).filter(Boolean) }); }}>
+        <div><label className="label">Window (hours)</label><input type="number" min="1" className="input !w-28" value={hours} onChange={(e) => setHours(Number(e.target.value))} /></div>
+        <div className="min-w-[20rem] flex-1"><label className="label">Egress job IDs (comma separated)</label><input className="input font-mono" value={jobs} onChange={(e) => setJobs(e.target.value)} /></div>
+        <button className="btn-primary"><Icon name="insights" />Load</button>
+      </form>
+      {body ? <DataView title="Egress history" path={MEP.egress} method="POST" body={body} extract={(d) => d?.reports?.history || d?.reports?.jobDetails || extractRows(d)} exportName="egress" />
+        : <div className="card"><Empty icon="insights" title="Choose a window and the egress (publish) job IDs" /></div>}
+    </div>
+  );
+}
+
+function Audit() {
+  const [batch, setBatch] = useState(0);
+  const [size, setSize] = useState(200);
+  return (
+    <DataView title="Audit log" path={MEP.auditLog(batch, size)} exportName={`audit-${batch}`}
+      toolbar={<div className="flex items-center gap-1 text-sm">
+        <button className="btn-secondary" disabled={batch === 0} onClick={() => setBatch((b) => Math.max(0, b - 1))}><Icon name="chevron_left" /></button>
+        <span className="px-1">Batch {batch}</span>
+        <button className="btn-secondary" onClick={() => setBatch((b) => b + 1)}><Icon name="chevron_right" /></button>
+        <select className="input !w-24" value={size} onChange={(e) => setSize(Number(e.target.value))}>{[100, 200, 500].map((n) => <option key={n}>{n}</option>)}</select>
+      </div>}
+      columns={[
+        { key: 'entryTime', label: 'Time' }, { key: 'username', label: 'User' }, { key: 'category', label: 'Category' },
+        { key: 'event', label: 'Event' }, { key: 'objectName', label: 'Object' }, { key: 'eventParam', label: 'Details' },
+      ]} />
   );
 }

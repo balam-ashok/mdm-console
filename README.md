@@ -3,19 +3,35 @@
 A technical admin console for **Informatica MDM SaaS (Business 360)** on IDMC. It covers common admin API operations
 with guided screens, so you don't need Postman for them. Every write shows the exact request, with a payload you can edit, before it runs.
 
-## Features (v0.1 — core)
+## Modules (v0.2)
 
-| Area | What it does |
+Top navigation, in the same order as the app:
+
+| Module | What it shows |
 |---|---|
-| **Login** | IDMC username/password (`identity-service` Login) or paste an existing IDS session ID (for SSO orgs). Works out the login, API, SaaS and CAI hosts from the pod host and MDM app URL. |
-| **Live Monitor** | Polls records changed today per business entity: insert/update/delete feed, user filters and exclusions. Click a row to open its 360 view. |
-| **Entity Search** | Search any business entity by term, date range, updated-by, state and custom field filters. Paging and JSON/CSV export. |
-| **Entity 360** | Fields (flattened, with system fields hidden), source records grouped by system, history feed, pending change lists, raw JSON, export. |
-| **Record Edit** | Edit master JSON → live field-by-field diff → PATCH (changed fields only) or PUT, through a request preview. |
-| **Pending Data** | Open change lists by ID or from the record. **Review / Promote / Abandon** via `bes/api/v1/persist?_final=true`, with an editable payload, a changeListId mismatch check, and a typed confirmation for Abandon. |
-| **Add Source Record** | Pick fields from the master, choose a source system and key (existing keys shown by system), auto **CREATE vs UPDATE** detection, a key lookup that catches keys belonging to another master or entity type, then a confirmation summary. |
-| **Jobs** | MDM job instances (state counts, duration, raw JSON) and job schedules. |
-| **API Explorer** | Presets for about 25 common endpoints. Paste any full Informatica URL. cURL copy (session redacted), request history and Postman collection export. |
+| **Home** | Org header, quick record lookup, CDI health for the last 7 days (success / failed / warning / suspended / running), module tiles |
+| **Dashboard** | Records updated in a date window, in domain tabs, with an updated-by filter and saved exclude-users list |
+| **Security** | Roles & RBAC (role × field permission grid), **Access Inspector** (user → roles → permissions), RBAC/ABAC rules, platform users |
+| **Jobs** | MDM job instances and schedules, **CDI Monitor** (JobLogEntries by window, status cards, running now), rejections by job instance, egress insights, job definitions, audit log |
+| **Data Model** | Business-entity field tree (groups, mandatory, system, searchable, trust, lookups), validation & dependencies, entity models, page layouts, tenant model |
+| **Vader** | Validation and enrichment rules per entity as an execution tree (group → ordered rules), scenario groups, enrichment plugin config, validate sandbox (persist preview) |
+| **Trust Scores** | Source systems/providers, trust-enabled fields, **trust matrix** (field × source heat map), match model |
+| **Entity** | Search → 360 view (fields, source records, history, pending, raw), record edit with diff, Add Source Record |
+| **CDI Deps** | Pick any asset and see what it uses and what uses it, then click through the chain |
+| **Migration** | Export jobs (log, package download) and create a new export package |
+| **Inventory** | Every asset in the org with counts by type, and a link to its dependencies |
+| **Pipelines** | DI assets behind each business entity, provider mappings, job definitions, taskflow status |
+| **Monitor** | Live insert/update/delete feed |
+| **CAI** | CAI process instances (MDM workflows only, or all) and the API dashboard |
+| **CAI Connectors** | Connections, CAI app connections, service connectors |
+| **Admin** | Org schedules (**timeline** with projected runs or a table, time-zone switch), taskflow schedules, connections, data model export |
+| **Pending** | Review / Promote / Abandon change lists |
+| **API** | API explorer with presets, cURL and Postman export. Every table's **API** button opens its request here |
+| **R360** | Reference 360 model export, data export and code lists |
+| **Settings** | Default entity, poll interval, exclude users and which modules show in the top bar |
+
+Every table supports search, sorting, expanding a row to its raw JSON, and CSV/JSON export.
+Write operations always go through a request preview with an editable payload.
 
 ## How it works
 
@@ -63,12 +79,6 @@ client/src/pages   Monitor, Search, Entity360, RecordEdit, AddSourceRecord, Pend
 client/src/lib     api client, host derivation, endpoints, MDM helpers, JSON diff
 scripts/mock-pod.js  local fake pod for demos
 ```
-
-## Roadmap (next phases)
-
-Vader rule debugger and validate sandbox · Trust scores and trust matrix · Data model / page layout explorer ·
-RBAC inspector (role → permission → field) · CDI job monitor and execution trace (B360 job → CAI → taskflow → CDI) ·
-CAI process monitor · Reference 360 export · Audit and activity log.
 
 ## Notes
 

@@ -4,6 +4,7 @@ import { api } from '../lib/api.js';
 import { EP } from '../lib/endpoints.js';
 import { searchBody, searchRecords, searchHits, recordIds, recordLabel, timeAgo, fmtDate } from '../lib/mdm.js';
 import { useSession } from '../lib/session.jsx';
+import { useSettings, setSettings } from '../lib/settings.js';
 import { Icon, PageHeader, Spinner, Empty, ErrorBox } from '../components/ui.jsx';
 
 const INTERVALS = [10, 20, 30, 60];
@@ -25,7 +26,8 @@ export default function Monitor() {
   const { domains, domainLabel } = useSession();
   const navigate = useNavigate();
   const [selected, setSelected] = useState(() => domains.slice(0, 4).map((d) => d.id));
-  const [interval, setIntervalSec] = useState(20);
+  const settings = useSettings();
+  const [interval, setIntervalSec] = useState(settings.pollInterval || 20);
   const [running, setRunning] = useState(true);
   const [feed, setFeed] = useState([]);
   const [counts, setCounts] = useState({});
@@ -33,9 +35,8 @@ export default function Monitor() {
   const [loading, setLoading] = useState(false);
   const [lastPoll, setLastPoll] = useState(null);
   const [userFilter, setUserFilter] = useState('');
-  const [exclude, setExclude] = useState(() => {
-    try { return localStorage.getItem('monitor.exclude') || ''; } catch { return ''; }
-  });
+  const exclude = settings.excludeUsers;
+  const setExclude = (v) => setSettings({ excludeUsers: v });
   const [opFilter, setOpFilter] = useState('ALL');
   const seen = useRef(new Set());
 
@@ -47,7 +48,6 @@ export default function Monitor() {
     });
   }, [domains]);
 
-  useEffect(() => { try { localStorage.setItem('monitor.exclude', exclude); } catch { /* ignore */ } }, [exclude]);
 
   const poll = useCallback(async () => {
     if (!selected.length) return;

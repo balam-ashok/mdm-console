@@ -105,7 +105,7 @@ export default function Entity360() {
 }
 
 const BackLink = () => (
-  <Link to="/search" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+  <Link to="/entity" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
     <Icon name="arrow_back" size={16} />Back to search
   </Link>
 );

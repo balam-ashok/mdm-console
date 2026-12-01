@@ -27,3 +27,8 @@
   .th { @apply px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50; }
   .td { @apply px-3 py-2 text-sm border-t border-slate-100 dark:border-slate-800; }
 }
+
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}

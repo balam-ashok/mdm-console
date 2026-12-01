@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, getConnection, toCurl } from '../lib/api.js';
 import { upstreamUrl, toProxyPath } from '../lib/hosts.js';
 import { searchBody } from '../lib/mdm.js';
@@ -47,9 +48,10 @@ const PRESETS = [
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 export default function ApiExplorer() {
-  const [method, setMethod] = useState('GET');
-  const [path, setPath] = useState('/auth/identity-service/api/v1/Orgs');
-  const [body, setBody] = useState('');
+  const [params] = useSearchParams();
+  const [method, setMethod] = useState(params.get('method') || 'GET');
+  const [path, setPath] = useState(params.get('path') || '/auth/identity-service/api/v1/Orgs');
+  const [body, setBody] = useState(() => { const b = params.get('body'); try { return b ? JSON.stringify(JSON.parse(b), null, 2) : ''; } catch { return b || ''; } });
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState([]);

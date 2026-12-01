@@ -1,13 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, setConnection, setUnauthorizedHandler } from './api.js';
 import { EP, FALLBACK_DOMAINS } from './endpoints.js';
+import { getSettings } from './settings.js';
 
 const Ctx = createContext(null);
 export const useSession = () => useContext(Ctx);
 
 /** Preferred starting domain: Organization if the tenant has it, else the first one. */
-export const defaultDomain = (domains) =>
-  (domains.find((d) => d.id === 'c360.organization') || domains[0] || { id: 'c360.organization' }).id;
+export const defaultDomain = (domains) => {
+  const pref = getSettings().defaultDomain;
+  return (domains.find((d) => d.id === pref) || domains.find((d) => d.id === 'c360.organization') || domains[0] || { id: 'c360.organization' }).id;
+};
 
 function pickOrg(data) {
   const list = Array.isArray(data) ? data : data?.orgs || data?.entries || data?.value || null;
