@@ -2,7 +2,7 @@ services:
   - type: web
     name: datainfa-mdm-console
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
